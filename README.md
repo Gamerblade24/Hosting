@@ -1,10 +1,10 @@
 # ASTRYON HOSTING
 
-A responsive purple-and-black static hosting dashboard starter for GitHub Pages.
+ASTRYON HOSTING is a purple-and-black dashboard frontend plus a backend API scaffold.
 
 ## Important limitations
 
-This repository is a **frontend demo**, not a VPS or Minecraft server host. GitHub Pages serves static files only. Server cards and resource numbers are illustrative; buttons do not start, stop, provision, or connect to real Minecraft servers.
+This repository contains a **static GitHub Pages frontend** and a **Node.js API scaffold**. It is not a VPS or a running Minecraft host. GitHub Pages serves static files only. Server cards and resource numbers are illustrative; buttons do not start, stop, provision, or connect to real Minecraft servers.
 
 A real hosting service needs a separately operated backend/node with persistent compute, storage, networking, authentication, and secure APIs. Never put server passwords, API tokens, Discord bot tokens, or other secrets in frontend files.
 
