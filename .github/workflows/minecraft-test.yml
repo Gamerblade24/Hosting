@@ -1,0 +1,73 @@
+name: ASTRYON MC — temporary Paper server test
+
+on:
+  push:
+    paths:
+      - ".github/workflows/minecraft-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boot-test:
+    name: Download Paper and verify server startup
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Download latest stable Paper build
+        shell: bash
+        run: |
+          set -euo pipefail
+          USER_AGENT="ASTRYON-MC-GitHub-Workflow/1.0 (https://github.com/Gamerblade24/Hosting)"
+          PROJECT_URL="https://fill.papermc.io/v3/projects/paper"
+          VERSION="$(curl -fsSL -H "User-Agent: $USER_AGENT" "$PROJECT_URL" | jq -r '.versions | to_entries[0].value[0]')"
+          BUILDS="$(curl -fsSL -H "User-Agent: $USER_AGENT" "https://fill.papermc.io/v3/projects/paper/versions/$VERSION/builds")"
+          DOWNLOAD_URL="$(printf '%s' "$BUILDS" | jq -r 'first(.[] | select(.channel == "STABLE") | .downloads."server:default".url) // empty')"
+          if [[ -z "$DOWNLOAD_URL" ]]; then
+            echo "No stable Paper build was returned for $VERSION."
+            exit 1
+          fi
+          echo "Testing Paper version: $VERSION"
+          curl -fL --retry 3 -H "User-Agent: $USER_AGENT" "$DOWNLOAD_URL" -o paper.jar
+          printf 'eula=true\n' > eula.txt
+          printf 'server-port=25565\nonline-mode=true\nmotd=ASTRYON MC temporary CI test\n' > server.properties
+
+      - name: Start Paper and verify boot
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -Xms512M -Xmx2G -jar paper.jar --nogui > server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill -TERM "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
+          for attempt in $(seq 1 36); do
+            if grep -q "Done (" server.log; then
+              echo "SUCCESS: ASTRYON MC Paper server booted successfully on the temporary GitHub runner."
+              tail -n 25 server.log
+              exit 0
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              echo "Paper stopped before completing startup."
+              cat server.log
+              exit 1
+            fi
+            sleep 5
+          done
+          echo "Paper did not finish starting within 180 seconds."
+          cat server.log
+          exit 1
+
+      - name: Save startup log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: astryon-mc-startup-log
+          path: server.log
+          if-no-files-found: ignore
+          retention-days: 3
