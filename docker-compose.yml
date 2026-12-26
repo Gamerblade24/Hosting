@@ -1,0 +1,23 @@
+# Deployment blueprint for a separate persistent Linux host.
+# Do NOT use GitHub Codespaces as the public/permanent host.
+services:
+  pufferpanel:
+    image: pufferpanel/pufferpanel:latest
+    container_name: astryon-pufferpanel
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+      - "5657:5657"
+      - "25565:25565/tcp"
+      - "25566:25566/tcp"
+      - "25567:25567/tcp"
+      - "25568:25568/tcp"
+      - "19132:19132/udp"
+    volumes:
+      - pufferpanel-config:/etc/pufferpanel
+      - pufferpanel-data:/var/lib/pufferpanel
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  pufferpanel-config:
+  pufferpanel-data:
