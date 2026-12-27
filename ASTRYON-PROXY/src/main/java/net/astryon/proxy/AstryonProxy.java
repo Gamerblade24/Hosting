@@ -69,7 +69,7 @@ public final class AstryonProxy implements AutoCloseable {
         return config;
     }
 
-    private static int integer(Properties config, String key, int fallback) {
+    static int integer(Properties config, String key, int fallback) {
         String value = config.getProperty(key);
         if (value == null) return fallback;
         int parsed = Integer.parseInt(value);
