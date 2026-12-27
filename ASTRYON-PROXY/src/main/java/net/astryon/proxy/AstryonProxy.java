@@ -102,7 +102,9 @@ public final class AstryonProxy implements AutoCloseable {
     }
 
     static String routeFor(Properties config, String hostname) {
-        int forwardingData = hostname.indexOf(0);\n        String normalized = (forwardingData >= 0 ? hostname.substring(0, forwardingData) : hostname)\n                .toLowerCase(Locale.ROOT);
+        int forwardingData = hostname.indexOf(0);
+        String normalized = (forwardingData >= 0 ? hostname.substring(0, forwardingData) : hostname)
+                .toLowerCase(Locale.ROOT);
         return config.getProperty("route." + normalized,
                 config.getProperty("routing.default-server", "lobby"));
     }
