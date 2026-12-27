@@ -10,6 +10,8 @@ Independent Minecraft network proxy project. It is not based on Velocity, Waterf
 - Configurable default server and connection-failure fallback.
 - Preserves and forwards the original handshake bytes.
 - Optional Bedrock UDP datagram forwarding with per-client sessions and idle expiry.
+- Native ASTRYON plugin SPI using Java ServiceLoader, lifecycle hooks, and a mutable handshake routing event.
+- Bounded per-IP connection rate limiting and a global concurrent-connection cap.
 - IPv4 and bracketed IPv6 backend address parsing.
 - Automated tests for handshake parsing, routing, and address validation.
 
@@ -20,7 +22,9 @@ This is still an early proxy implementation, not a production-ready public netwo
 - Java protocol translation is not implemented; clients and backend servers must use compatible protocol versions.
 - Bedrock support currently forwards UDP datagrams to one configured Bedrock backend. It does not parse or translate RakNet, route Bedrock players to separate game modes, or provide cross-play translation.
 - The fallback is used when the selected backend connection cannot be opened. It is not yet a live health-check or seamless reconnect system.
-- No custom plugin API, BungeeCord plugin compatibility, LuckPerms integration, TAB/scoreboard, or anti-bot system is implemented yet.
+- The native plugin API currently exposes lifecycle hooks and Java handshake routing only; it is not a BungeeCord plugin API.
+- No BungeeCord plugin compatibility, LuckPerms integration, TAB/scoreboard, or advanced anti-bot system is implemented yet.
+- Basic connection limits reduce simple bursts but are not DDoS protection.
 - No Windows EXE launcher is included yet.
 
 ## Requirements
@@ -67,6 +71,6 @@ bedrock.backend.port=19133
 
 For Bedrock, enable UDP forwarding and set the backend UDP port. The proxy and backend must be reachable over UDP.
 
-## Security and deployment
+## Native plugin API\n\nPlace plugin JARs in the configured `plugins/` directory. Each JAR must include `META-INF/services/net.astryon.proxy.api.AstryonPlugin` naming its implementation class. Plugins can receive enable/disable callbacks and adjust the destination backend during a Java handshake. The API is still experimental and may change.\n\n## Security and deployment
 
 Keep backend ports firewalled from public access so players connect through the proxy. Test on a private network first. Do not expose this development build as a production service without load, protocol, abuse, and security testing.
