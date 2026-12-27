@@ -29,3 +29,8 @@ security.max-tracked-addresses=10000
 
 # Native extension JAR directory.
 plugins.directory=plugins
+
+# TCP reachability checks; this does not inspect Minecraft server status.
+healthcheck.enabled=true
+healthcheck.interval-seconds=5
+healthcheck.connect-timeout-ms=1500
