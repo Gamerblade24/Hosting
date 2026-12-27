@@ -20,3 +20,12 @@ bedrock.enabled=false
 bedrock.bind-port=19132
 bedrock.backend.host=127.0.0.1
 bedrock.backend.port=19133
+
+# Basic connection limits (not DDoS protection).
+security.max-concurrent-connections=1000
+security.connections-per-ip=12
+security.window-seconds=10
+security.max-tracked-addresses=10000
+
+# Native extension JAR directory.
+plugins.directory=plugins
