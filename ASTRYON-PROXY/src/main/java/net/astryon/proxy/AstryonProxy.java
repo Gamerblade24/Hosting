@@ -163,16 +163,16 @@ public final class AstryonProxy implements AutoCloseable {
 
             String targetName = routeFor(config, handshake.hostname());
             BackendAddress target = backend(targetName);
-            Socket backend;
+            Socket connectedBackend;
             try {
-                backend = connect(target);
+                connectedBackend = connect(target);
             } catch (IOException primaryFailure) {
                 if (targetName.equals(fallbackServer)) throw primaryFailure;
                 System.err.printf("[ASTRYON] %s unavailable; trying fallback %s%n", targetName, fallbackServer);
-                backend = connect(backend(fallbackServer));
+                connectedBackend = connect(backend(fallbackServer));
             }
 
-            try (backend) {
+            try (Socket backend = connectedBackend) {
                 backend.setTcpNoDelay(true);
                 OutputStream backendOut = backend.getOutputStream();
                 backendOut.write(handshake.encodedPacket());
