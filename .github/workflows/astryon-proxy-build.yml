@@ -1,0 +1,33 @@
+name: ASTRYON PROXY build
+
+on:
+  push:
+    paths:
+      - "ASTRYON-PROXY/**"
+      - ".github/workflows/astryon-proxy-build.yml"
+  pull_request:
+    paths:
+      - "ASTRYON-PROXY/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ASTRYON-PROXY
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build and test
+        run: gradle clean test shadowJar
+      - name: Upload development JAR
+        uses: actions/upload-artifact@v4
+        with:
+          name: astryon-proxy-development-jar
+          path: ASTRYON-PROXY/build/libs/*-all.jar
+          if-no-files-found: error
