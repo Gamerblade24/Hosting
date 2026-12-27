@@ -7,9 +7,7 @@ group = 'net.astryon.proxy'
 version = '0.1.0-SNAPSHOT'
 
 java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(21)
-    }
+    toolchain { languageVersion = JavaLanguageVersion.of(21) }
 }
 
 repositories { mavenCentral() }
@@ -31,7 +29,7 @@ jar {
 }
 
 shadowJar {
-    archiveBaseName = 'astr yon-proxy'
+    archiveBaseName = 'astryon-proxy'
     archiveClassifier = 'all'
     archiveVersion = project.version
     manifest { attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy' }
