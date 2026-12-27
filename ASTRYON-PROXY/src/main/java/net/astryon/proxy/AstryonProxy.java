@@ -3,37 +3,40 @@ package net.astryon.proxy;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * ASTRYON PROXY development core.
- *
- * Current milestone: configurable TCP passthrough for Java Edition backends.
- * This is not yet a complete Minecraft-aware proxy and does not implement
- * Bedrock/RakNet, protocol translation, plugin APIs, or Bungee compatibility.
+ * Independent ASTRYON Minecraft proxy core.
+ * Java Edition: parses the initial handshake and routes by requested hostname.
+ * Bedrock Edition: optional session-based UDP forwarding; no RakNet translation.
  */
 public final class AstryonProxy implements AutoCloseable {
+    private final Properties config;
     private final String bindHost;
-    private final int bindPort;
-    private final String backendHost;
-    private final int backendPort;
+    private final int javaPort;
+    private final String defaultServer;
+    private final String fallbackServer;
     private final AtomicBoolean running = new AtomicBoolean();
-    private final ExecutorService clients = Executors.newCachedThreadPool();
+    private final ExecutorService clients = Executors.newVirtualThreadPerTaskExecutor();
     private ServerSocket listener;
+    private BedrockRelay bedrockRelay;
 
     private AstryonProxy(Properties config) {
+        this.config = config;
         bindHost = config.getProperty("proxy.bind-host", "0.0.0.0");
-        bindPort = integer(config, "proxy.bind-port", 25565);
-        backendHost = config.getProperty("backend.host", "127.0.0.1");
-        backendPort = integer(config, "backend.port", 25566);
+        javaPort = integer(config, "proxy.java-port", 25565);
+        defaultServer = config.getProperty("routing.default-server", "lobby");
+        fallbackServer = config.getProperty("routing.fallback-server", "lobby");
     }
 
     public static void main(String[] args) {
@@ -51,13 +54,9 @@ public final class AstryonProxy implements AutoCloseable {
 
     private static Properties loadConfig(Path path) throws IOException {
         if (Files.notExists(path)) {
-            Properties defaults = new Properties();
-            defaults.setProperty("proxy.bind-host", "0.0.0.0");
-            defaults.setProperty("proxy.bind-port", "25565");
-            defaults.setProperty("backend.host", "127.0.0.1");
-            defaults.setProperty("backend.port", "25566");
+            Properties defaults = defaultConfig();
             try (OutputStream out = Files.newOutputStream(path)) {
-                defaults.store(out, "ASTRYON PROXY - Java TCP passthrough (development)");
+                defaults.store(out, "ASTRYON PROXY - Java routing and optional Bedrock UDP forwarding");
             }
             System.out.println("[ASTRYON] Created " + path.toAbsolutePath());
             return defaults;
@@ -69,6 +68,25 @@ public final class AstryonProxy implements AutoCloseable {
         return config;
     }
 
+    private static Properties defaultConfig() {
+        Properties p = new Properties();
+        p.setProperty("proxy.bind-host", "0.0.0.0");
+        p.setProperty("proxy.java-port", "25565");
+        p.setProperty("routing.default-server", "lobby");
+        p.setProperty("routing.fallback-server", "lobby");
+        p.setProperty("route.play.astryon.net", "lobby");
+        p.setProperty("route.pvp.astryon.net", "pvp");
+        p.setProperty("route.survival.astryon.net", "survival");
+        p.setProperty("server.lobby.address", "127.0.0.1:25566");
+        p.setProperty("server.pvp.address", "127.0.0.1:25567");
+        p.setProperty("server.survival.address", "127.0.0.1:25568");
+        p.setProperty("bedrock.enabled", "false");
+        p.setProperty("bedrock.bind-port", "19132");
+        p.setProperty("bedrock.backend.host", "127.0.0.1");
+        p.setProperty("bedrock.backend.port", "19133");
+        return p;
+    }
+
     static int integer(Properties config, String key, int fallback) {
         String value = config.getProperty(key);
         if (value == null) return fallback;
@@ -77,12 +95,55 @@ public final class AstryonProxy implements AutoCloseable {
         return parsed;
     }
 
+    static String routeFor(Properties config, String hostname) {
+        String normalized = hostname.split("\\u0000", 2)[0].toLowerCase(Locale.ROOT);
+        return config.getProperty("route." + normalized,
+                config.getProperty("routing.default-server", "lobby"));
+    }
+
+    static BackendAddress parseAddress(String address) {
+        String host;
+        String portText;
+        if (address.startsWith("[")) {
+            int end = address.indexOf(']');
+            if (end < 0 || end + 1 >= address.length() || address.charAt(end + 1) != ':') {
+                throw new IllegalArgumentException("Invalid backend address: " + address);
+            }
+            host = address.substring(1, end);
+            portText = address.substring(end + 2);
+        } else {
+            int separator = address.lastIndexOf(':');
+            if (separator <= 0) throw new IllegalArgumentException("Backend address must be host:port: " + address);
+            host = address.substring(0, separator);
+            portText = address.substring(separator + 1);
+        }
+        int port = Integer.parseInt(portText);
+        if (host.isBlank() || port < 1 || port > 65535) {
+            throw new IllegalArgumentException("Invalid backend address: " + address);
+        }
+        return new BackendAddress(host, port);
+    }
+
+    record BackendAddress(String host, int port) { }
+
     public void start() throws IOException {
-        listener = new ServerSocket(bindPort, 128, java.net.InetAddress.getByName(bindHost));
+        listener = new ServerSocket(javaPort, 256, InetAddress.getByName(bindHost));
         running.set(true);
-        System.out.printf("[ASTRYON] Listening on %s:%d -> %s:%d%n",
-                bindHost, bindPort, backendHost, backendPort);
-        System.out.println("[ASTRYON] Java TCP passthrough development milestone; Bedrock is not enabled.");
+        System.out.printf("[ASTRYON] Java Edition listening on %s:%d%n", bindHost, javaPort);
+
+        if (Boolean.parseBoolean(config.getProperty("bedrock.enabled", "false"))) {
+            String bedrockHost = config.getProperty("bedrock.backend.host", "127.0.0.1");
+            int bedrockPort = integer(config, "bedrock.backend.port", 19133);
+            int bedrockBindPort = integer(config, "bedrock.bind-port", 19132);
+            bedrockRelay = new BedrockRelay(bindHost, bedrockBindPort, bedrockHost, bedrockPort);
+            Thread.ofVirtual().name("astryon-bedrock-listener").start(() -> {
+                try { bedrockRelay.start(); }
+                catch (IOException exception) {
+                    if (running.get()) System.err.println("[ASTRYON] Bedrock listener failed: " + exception.getMessage());
+                }
+            });
+        }
+
         while (running.get()) {
             try {
                 Socket client = listener.accept();
@@ -94,16 +155,54 @@ public final class AstryonProxy implements AutoCloseable {
     }
 
     private void handle(Socket client) {
-        try (client; Socket backend = new Socket(backendHost, backendPort)) {
+        try (client) {
             client.setTcpNoDelay(true);
-            backend.setTcpNoDelay(true);
-            Thread upstream = Thread.ofVirtual().name("astryon-upstream").start(
-                    () -> copy(client, backend));
-            copy(backend, client);
-            upstream.join();
+            client.setSoTimeout(10_000);
+            MinecraftHandshake handshake = MinecraftHandshake.read(client.getInputStream());
+            client.setSoTimeout(0);
+
+            String targetName = routeFor(config, handshake.hostname());
+            BackendAddress target = backend(targetName);
+            Socket backend;
+            try {
+                backend = connect(target);
+            } catch (IOException primaryFailure) {
+                if (targetName.equals(fallbackServer)) throw primaryFailure;
+                System.err.printf("[ASTRYON] %s unavailable; trying fallback %s%n", targetName, fallbackServer);
+                backend = connect(backend(fallbackServer));
+            }
+
+            try (backend) {
+                backend.setTcpNoDelay(true);
+                OutputStream backendOut = backend.getOutputStream();
+                backendOut.write(handshake.encodedPacket());
+                backendOut.flush();
+                System.out.printf("[ASTRYON] %s -> %s (%s)%n",
+                        client.getRemoteSocketAddress(), targetName, handshake.hostname());
+                relay(client, backend);
+            }
         } catch (Exception exception) {
-            System.err.println("[ASTRYON] Connection ended: " + exception.getMessage());
+            System.err.println("[ASTRYON] Java connection ended: " + exception.getMessage());
         }
+    }
+
+    private BackendAddress backend(String serverName) {
+        String value = config.getProperty("server." + serverName + ".address");
+        if (value == null) throw new IllegalArgumentException("No address configured for server: " + serverName);
+        return parseAddress(value);
+    }
+
+    private static Socket connect(BackendAddress address) throws IOException {
+        Socket socket = new Socket();
+        socket.connect(new java.net.InetSocketAddress(address.host(), address.port()), 5_000);
+        return socket;
+    }
+
+    private static void relay(Socket client, Socket backend) throws InterruptedException {
+        Thread upstream = Thread.ofVirtual().name("astryon-client-to-backend").start(
+                () -> copy(client, backend));
+        copy(backend, client);
+        upstream.join();
     }
 
     private static void copy(Socket from, Socket to) {
@@ -117,7 +216,7 @@ public final class AstryonProxy implements AutoCloseable {
                 out.flush();
             }
         } catch (IOException ignored) {
-            // A peer closing either direction ends that half of the tunnel.
+            // The opposite direction or peer closure ends this stream.
         } finally {
             try { to.shutdownOutput(); } catch (IOException ignored) { }
         }
@@ -129,6 +228,7 @@ public final class AstryonProxy implements AutoCloseable {
         if (listener != null) {
             try { listener.close(); } catch (IOException ignored) { }
         }
+        if (bedrockRelay != null) bedrockRelay.close();
         clients.shutdownNow();
     }
 }
