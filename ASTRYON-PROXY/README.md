@@ -26,7 +26,7 @@ This is still an early proxy implementation, not a production-ready public netwo
 - The native plugin API currently exposes lifecycle hooks and Java handshake routing only; it is not a BungeeCord plugin API.
 - No BungeeCord plugin compatibility, LuckPerms integration, TAB/scoreboard, or advanced anti-bot system is implemented yet.
 - Basic connection limits reduce simple bursts but are not DDoS protection.
-- No Windows EXE launcher is included yet.
+- A Windows app-image package is built by CI; it includes `ASTRYON-PROXY.exe` plus a bundled Java runtime. It is not a single native executable file.
 
 ## Requirements
 
@@ -49,7 +49,7 @@ The shaded JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar`. 
 java -jar build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar
 ```
 
-On first launch, `config.properties` is generated. Configure each backend and route hostname before connecting.
+On first launch, `config.properties` is generated. Configure each backend and route hostname before connecting. Startup validation rejects routes that point to missing backends and missing default/fallback servers. TCP health checks can route new connections to the fallback when a backend port is unreachable.
 
 ## Configuration example
 
