@@ -1,8 +1,22 @@
-# ASTRYON PROXY - Java TCP passthrough development build
-# Bind address for incoming Java Edition TCP connections.
+# ASTRYON PROXY - Java 25
 proxy.bind-host=0.0.0.0
-proxy.bind-port=25565
+proxy.java-port=25565
 
-# One backend target for this initial milestone.
-backend.host=127.0.0.1
-backend.port=25566
+# Route hostnames to named backend servers.
+routing.default-server=lobby
+routing.fallback-server=lobby
+route.play.astryon.net=lobby
+route.pvp.astryon.net=pvp
+route.survival.astryon.net=survival
+
+# Backend addresses. IPv6 must use [address]:port format.
+server.lobby.address=127.0.0.1:25566
+server.pvp.address=127.0.0.1:25567
+server.survival.address=127.0.0.1:25568
+
+# Optional Bedrock/RakNet UDP forwarding.
+# This is packet forwarding, not protocol translation or multi-server Bedrock routing.
+bedrock.enabled=false
+bedrock.bind-port=19132
+bedrock.backend.host=127.0.0.1
+bedrock.backend.port=19133
