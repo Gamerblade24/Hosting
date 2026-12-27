@@ -1,36 +1,47 @@
 # ASTRYON PROXY
 
-Independent proxy software project for the ASTRYON MC network.
+Independent proxy project for the ASTRYON MC network. This project is being built in milestones and is not based on Velocity, Waterfall, BungeeCord, or FlameCord.
 
-## Goals
-- Java Edition and Bedrock Edition ingress using their respective transports.
-- Backend routing for Lobby, PvP, and Survival.
-- ASTRYON-native plugin API.
-- A separately engineered BungeeCord compatibility layer.
-- Configurable listeners, server registry, fallback routing, and security controls.
-- Executable Java JAR and a Windows launcher.
+## Current implementation
 
-## Current status
-This repository currently contains the **initial build scaffold**, not a production Minecraft proxy. A successful JAR build only verifies the Java project and packaging. It does not mean Minecraft protocol forwarding, Bedrock support, or BungeeCord plugin compatibility are implemented. Those features require staged protocol implementation and integration tests against real Java and Bedrock clients and Paper backends.
+The current development milestone is a configurable Java TCP passthrough:
+- Listens on the configured TCP address and port.
+- Opens a connection to one configured backend.
+- Relays bytes in both directions using virtual threads.
+- Creates a default `config.properties` on first launch.
+
+This is a transport smoke-test milestone, **not yet a complete Minecraft proxy**. It does not yet parse Minecraft handshakes, route by hostname/server, support Java protocol translation, implement Bedrock/RakNet, expose a plugin API, or load BungeeCord plugins.
+
+## Requirements
+
+- Java 25 (LTS)
+- Gradle 9.1.0
 
 ## Build
-Requires JDK 21 and Gradle.
 
-```bash
+From this directory:
+
+```sh
 gradle clean test shadowJar
+```
+
+The shaded development JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar`.
+
+## Run
+
+```sh
 java -jar build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar
 ```
 
-The initial artifact is a development bootstrap only. Do not expose it as a public proxy or connect production players until protocol and security tests pass.
+Edit the generated `config.properties` to set the backend address. The proxy listens on TCP 25565 and forwards to TCP 25566 by default.
 
-## Planned milestones
-1. Core lifecycle, configuration, logging, and test harness.
-2. Java Edition protocol transport and backend forwarding.
-3. Bedrock UDP/RakNet transport and forwarding.
-4. Routing, health checks, fallback, and graceful shutdown.
-5. ASTRYON plugin API and permissions integration.
-6. BungeeCord compatibility layer, with an explicit supported-plugin matrix.
-7. Security hardening, load tests, and release packaging.
+## Roadmap
 
-## Security
-Never commit credentials, private keys, player data, or production server secrets.
+1. Java handshake parsing, named backend routing, status forwarding, and integration tests.
+2. Bedrock UDP/RakNet transport and forwarding.
+3. Health checks, lobby fallback, graceful reconnect handling.
+4. Native ASTRYON plugin API and permissions integration.
+5. Carefully scoped BungeeCord compatibility layer with a published supported-plugin matrix.
+6. Security hardening, load testing, and release packaging (JAR plus Windows launcher).
+
+Do not expose this development build to a public production network.
