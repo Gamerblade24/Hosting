@@ -1,20 +1,31 @@
 # ASTRYON PROXY
 
-Independent proxy project for the ASTRYON MC network. This project is being built in milestones and is not based on Velocity, Waterfall, BungeeCord, or FlameCord.
+Independent Minecraft network proxy project. It is not based on Velocity, Waterfall, BungeeCord, or FlameCord.
 
-## Current implementation
+## Implemented development milestone
 
-The current development milestone is a configurable Java TCP passthrough:
-- Listens on the configured TCP address and port.
-- Opens a connection to one configured backend.
-- Relays bytes in both directions using virtual threads.
-- Creates a default `config.properties` on first launch.
+- Java 25 executable JAR.
+- Java Edition handshake parsing with bounded packet/VarInt validation.
+- Hostname-based routing to named backend servers.
+- Configurable default server and connection-failure fallback.
+- Preserves and forwards the original handshake bytes.
+- Optional Bedrock UDP datagram forwarding with per-client sessions and idle expiry.
+- IPv4 and bracketed IPv6 backend address parsing.
+- Automated tests for handshake parsing, routing, and address validation.
 
-This is a transport smoke-test milestone, **not yet a complete Minecraft proxy**. It does not yet parse Minecraft handshakes, route by hostname/server, support Java protocol translation, implement Bedrock/RakNet, expose a plugin API, or load BungeeCord plugins.
+## Important limits
+
+This is still an early proxy implementation, not a production-ready public network release.
+
+- Java protocol translation is not implemented; clients and backend servers must use compatible protocol versions.
+- Bedrock support currently forwards UDP datagrams to one configured Bedrock backend. It does not parse or translate RakNet, route Bedrock players to separate game modes, or provide cross-play translation.
+- The fallback is used when the selected backend connection cannot be opened. It is not yet a live health-check or seamless reconnect system.
+- No custom plugin API, BungeeCord plugin compatibility, LuckPerms integration, TAB/scoreboard, or anti-bot system is implemented yet.
+- No Windows EXE launcher is included yet.
 
 ## Requirements
 
-- Java 25 (LTS)
+- Java 25
 - Gradle 9.1.0
 
 ## Build
@@ -25,7 +36,7 @@ From this directory:
 gradle clean test shadowJar
 ```
 
-The shaded development JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar`.
+The shaded JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar`.
 
 ## Run
 
@@ -33,15 +44,29 @@ The shaded development JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHO
 java -jar build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar
 ```
 
-Edit the generated `config.properties` to set the backend address. The proxy listens on TCP 25565 and forwards to TCP 25566 by default.
+On first launch, `config.properties` is generated. Configure each backend and route hostname before connecting.
 
-## Roadmap
+## Configuration example
 
-1. Java handshake parsing, named backend routing, status forwarding, and integration tests.
-2. Bedrock UDP/RakNet transport and forwarding.
-3. Health checks, lobby fallback, graceful reconnect handling.
-4. Native ASTRYON plugin API and permissions integration.
-5. Carefully scoped BungeeCord compatibility layer with a published supported-plugin matrix.
-6. Security hardening, load testing, and release packaging (JAR plus Windows launcher).
+```properties
+proxy.bind-host=0.0.0.0
+proxy.java-port=25565
+routing.default-server=lobby
+routing.fallback-server=lobby
+route.play.astryon.net=lobby
+route.pvp.astryon.net=pvp
+route.survival.astryon.net=survival
+server.lobby.address=127.0.0.1:25566
+server.pvp.address=127.0.0.1:25567
+server.survival.address=127.0.0.1:25568
+bedrock.enabled=false
+bedrock.bind-port=19132
+bedrock.backend.host=127.0.0.1
+bedrock.backend.port=19133
+```
 
-Do not expose this development build to a public production network.
+For Bedrock, enable UDP forwarding and set the backend UDP port. The proxy and backend must be reachable over UDP.
+
+## Security and deployment
+
+Keep backend ports firewalled from public access so players connect through the proxy. Test on a private network first. Do not expose this development build as a production service without load, protocol, abuse, and security testing.
