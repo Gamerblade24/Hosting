@@ -8,6 +8,7 @@ Independent Minecraft network proxy project. It is not based on Velocity, Waterf
 - Java Edition handshake parsing with bounded packet/VarInt validation.
 - Hostname-based routing to named backend servers.
 - Configurable default server and connection-failure fallback.
+- Periodic backend TCP reachability checks with automatic fallback when a backend port is unreachable.
 - Preserves and forwards the original handshake bytes.
 - Optional Bedrock UDP datagram forwarding with per-client sessions and idle expiry.
 - Native ASTRYON plugin SPI using Java ServiceLoader, lifecycle hooks, and a mutable handshake routing event.
@@ -21,7 +22,7 @@ This is still an early proxy implementation, not a production-ready public netwo
 
 - Java protocol translation is not implemented; clients and backend servers must use compatible protocol versions.
 - Bedrock support currently forwards UDP datagrams to one configured Bedrock backend. It does not parse or translate RakNet, route Bedrock players to separate game modes, or provide cross-play translation.
-- The fallback is used when the selected backend connection cannot be opened. It is not yet a live health-check or seamless reconnect system.
+- Backend health checks only test whether a TCP port accepts connections; they do not verify Minecraft status or player capacity. The fallback is not a seamless reconnect system.
 - The native plugin API currently exposes lifecycle hooks and Java handshake routing only; it is not a BungeeCord plugin API.
 - No BungeeCord plugin compatibility, LuckPerms integration, TAB/scoreboard, or advanced anti-bot system is implemented yet.
 - Basic connection limits reduce simple bursts but are not DDoS protection.
