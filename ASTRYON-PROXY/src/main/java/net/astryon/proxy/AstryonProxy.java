@@ -10,6 +10,10 @@ import java.net.SocketException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
+import net.astryon.proxy.api.HandshakeEvent;
+import net.astryon.proxy.api.ProxyContext;
 import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -30,6 +34,7 @@ public final class AstryonProxy implements AutoCloseable {
     private final ExecutorService clients = Executors.newVirtualThreadPerTaskExecutor();
     private ServerSocket listener;
     private BedrockRelay bedrockRelay;
+    private PluginManager pluginManager;
 
     private AstryonProxy(Properties config) {
         this.config = config;
@@ -129,6 +134,10 @@ public final class AstryonProxy implements AutoCloseable {
     public void start() throws IOException {
         listener = new ServerSocket(javaPort, 256, InetAddress.getByName(bindHost));
         running.set(true);
+        Set<String> servers = configuredServers();
+        pluginManager = new PluginManager(Path.of(config.getProperty("plugins.directory", "plugins")),
+                new ProxyContext(servers, System.out::println));
+        pluginManager.load();
         System.out.printf("[ASTRYON] Java Edition listening on %s:%d%n", bindHost, javaPort);
 
         if (Boolean.parseBoolean(config.getProperty("bedrock.enabled", "false"))) {
@@ -162,6 +171,13 @@ public final class AstryonProxy implements AutoCloseable {
             client.setSoTimeout(0);
 
             String targetName = routeFor(config, handshake.hostname());
+            HandshakeEvent event = new HandshakeEvent(handshake.hostname(),
+                    handshake.protocolVersion(), handshake.nextState(), targetName);
+            if (pluginManager != null) pluginManager.onHandshake(event);
+            targetName = event.targetServer();
+            if (!configuredServers().contains(targetName)) {
+                throw new IllegalArgumentException("Extension selected unknown backend: " + targetName);
+            }
             BackendAddress target = backend(targetName);
             Socket connectedBackend;
             try {
@@ -184,6 +200,16 @@ public final class AstryonProxy implements AutoCloseable {
         } catch (Exception exception) {
             System.err.println("[ASTRYON] Java connection ended: " + exception.getMessage());
         }
+    }
+
+    private Set<String> configuredServers() {
+        Set<String> servers = new HashSet<>();
+        for (String key : config.stringPropertyNames()) {
+            if (key.startsWith("server.") && key.endsWith(".address")) {
+                servers.add(key.substring(7, key.length() - 8));
+            }
+        }
+        return Set.copyOf(servers);
     }
 
     private BackendAddress backend(String serverName) {
@@ -229,6 +255,7 @@ public final class AstryonProxy implements AutoCloseable {
             try { listener.close(); } catch (IOException ignored) { }
         }
         if (bedrockRelay != null) bedrockRelay.close();
+        if (pluginManager != null) pluginManager.close();
         clients.shutdownNow();
     }
 }
