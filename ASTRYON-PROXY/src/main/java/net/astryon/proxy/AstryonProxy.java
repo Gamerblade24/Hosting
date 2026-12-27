@@ -135,7 +135,43 @@ public final class AstryonProxy implements AutoCloseable {
 
     record BackendAddress(String host, int port) { }
 
+    static void validateConfig(Properties config) {
+        Set<String> servers = new HashSet<>();
+        for (String key : config.stringPropertyNames()) {
+            if (key.startsWith("server.") && key.endsWith(".address")) {
+                String name = key.substring(7, key.length() - 8);
+                if (!name.matches("[A-Za-z0-9_-]{1,48}")) {
+                    throw new IllegalArgumentException("Invalid backend name: " + name);
+                }
+                parseAddress(config.getProperty(key));
+                servers.add(name);
+            }
+        }
+        if (servers.isEmpty()) throw new IllegalArgumentException("At least one server.*.address is required");
+        String defaultName = config.getProperty("routing.default-server", "lobby");
+        String fallbackName = config.getProperty("routing.fallback-server", "lobby");
+        if (!servers.contains(defaultName)) {
+            throw new IllegalArgumentException("Default server is not configured: " + defaultName);
+        }
+        if (!servers.contains(fallbackName)) {
+            throw new IllegalArgumentException("Fallback server is not configured: " + fallbackName);
+        }
+        for (String key : config.stringPropertyNames()) {
+            if (key.startsWith("route.")) {
+                String host = key.substring(6);
+                String target = config.getProperty(key);
+                if (host.isBlank() || !servers.contains(target)) {
+                    throw new IllegalArgumentException("Route " + key + " points to unknown server: " + target);
+                }
+            }
+        }
+        integer(config, "proxy.java-port", 25565);
+        integer(config, "healthcheck.interval-seconds", 5);
+        integer(config, "healthcheck.connect-timeout-ms", 1500);
+    }
+
     public void start() throws IOException {
+        validateConfig(config);
         listener = new ServerSocket(javaPort, 256, InetAddress.getByName(bindHost));
         running.set(true);
         Set<String> servers = configuredServers();
