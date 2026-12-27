@@ -12,9 +12,7 @@ java {
     }
 }
 
-repositories {
-    mavenCentral()
-}
+repositories { mavenCentral() }
 
 dependencies {
     testImplementation platform('org.junit:junit-bom:5.11.4')
@@ -26,23 +24,17 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 21
 }
 
-test {
-    useJUnitPlatform()
-}
+test { useJUnitPlatform() }
 
 jar {
-    manifest {
-        attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy'
-    }
+    manifest { attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy' }
 }
 
 shadowJar {
     archiveBaseName = 'astr yon-proxy'
     archiveClassifier = 'all'
     archiveVersion = project.version
-    manifest {
-        attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy'
-    }
+    manifest { attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy' }
 }
 
 build.dependsOn shadowJar
