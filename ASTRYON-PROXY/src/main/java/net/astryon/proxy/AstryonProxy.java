@@ -36,6 +36,7 @@ public final class AstryonProxy implements AutoCloseable {
     private BedrockRelay bedrockRelay;
     private PluginManager pluginManager;
     private ConnectionGuard connectionGuard;
+    private BackendHealthMonitor healthMonitor;
 
     private AstryonProxy(Properties config) {
         this.config = config;
@@ -141,6 +142,12 @@ public final class AstryonProxy implements AutoCloseable {
         pluginManager = new PluginManager(Path.of(config.getProperty("plugins.directory", "plugins")),
                 new ProxyContext(servers, System.out::println));
         pluginManager.load();
+        if (Boolean.parseBoolean(config.getProperty("healthcheck.enabled", "true"))) {
+            healthMonitor = new BackendHealthMonitor(config,
+                    integer(config, "healthcheck.connect-timeout-ms", 1500),
+                    integer(config, "healthcheck.interval-seconds", 5) * 1000L);
+            healthMonitor.start();
+        }
         connectionGuard = new ConnectionGuard(
                 integer(config, "security.max-concurrent-connections", 1000),
                 integer(config, "security.connections-per-ip", 12),
@@ -192,6 +199,11 @@ public final class AstryonProxy implements AutoCloseable {
             targetName = event.targetServer();
             if (!configuredServers().contains(targetName)) {
                 throw new IllegalArgumentException("Extension selected unknown backend: " + targetName);
+            }
+            if (healthMonitor != null && !healthMonitor.isHealthy(targetName)) {
+                System.out.printf("[ASTRYON] %s is unhealthy; selecting fallback %s%n",
+                        targetName, fallbackServer);
+                targetName = fallbackServer;
             }
             BackendAddress target = backend(targetName);
             Socket connectedBackend;
@@ -272,6 +284,7 @@ public final class AstryonProxy implements AutoCloseable {
         }
         if (bedrockRelay != null) bedrockRelay.close();
         if (pluginManager != null) pluginManager.close();
+        if (healthMonitor != null) healthMonitor.close();
         clients.shutdownNow();
     }
 }
