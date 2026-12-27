@@ -68,6 +68,18 @@ class AstryonProxyTest {
         assertArrayEquals(encoded, parsed.encodedPacket());
     }
 
+
+    @Test
+    void connectionGuardLimitsConnectionsPerAddress() throws Exception {
+        ConnectionGuard guard = new ConnectionGuard(5, 2, 10, 100);
+        java.net.InetAddress address = java.net.InetAddress.getLoopbackAddress();
+        assertTrue(guard.tryAcquire(address));
+        assertTrue(guard.tryAcquire(address));
+        assertFalse(guard.tryAcquire(address));
+        guard.release();
+        guard.release();
+    }
+
     private static void writeVarInt(ByteArrayOutputStream out, int value) {
         while ((value & 0xFFFFFF80) != 0) {
             out.write((value & 0x7F) | 0x80);
