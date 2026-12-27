@@ -1,0 +1,48 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '8.3.6'
+}
+
+group = 'net.astryon.proxy'
+version = '0.1.0-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    testImplementation platform('org.junit:junit-bom:5.11.4')
+    testImplementation 'org.junit.jupiter:junit-jupiter'
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 21
+}
+
+test {
+    useJUnitPlatform()
+}
+
+jar {
+    manifest {
+        attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy'
+    }
+}
+
+shadowJar {
+    archiveBaseName = 'astr yon-proxy'
+    archiveClassifier = 'all'
+    archiveVersion = project.version
+    manifest {
+        attributes 'Main-Class': 'net.astryon.proxy.AstryonProxy'
+    }
+}
+
+build.dependsOn shadowJar
