@@ -10,11 +10,11 @@ Independent proxy software project for the ASTRYON MC network.
 - Configurable listeners, server registry, fallback routing, and security controls.
 - Build outputs: executable Java JAR and a Windows launcher.
 
-## Important status
+## Current status
 This repository currently contains the **initial build scaffold**, not a production Minecraft proxy. A successful JAR build only verifies the Java project and packaging. It does not mean Minecraft protocol forwarding, Bedrock support, or BungeeCord plugin compatibility are implemented. Those features require staged protocol implementation and integration tests against real Java and Bedrock clients and Paper backends.
 
 ## Build
-Requires JDK 21 and Gradle (the GitHub Actions workflow uses Gradle).
+Requires JDK 21 and Gradle.
 
 ```bash
 gradle clean test shadowJar
