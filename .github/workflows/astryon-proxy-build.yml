@@ -31,5 +31,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: astryon-proxy-java25-development-jar
-          path: build/libs/*-all.jar
+          path: ASTRYON-PROXY/build/libs/*-all.jar
           if-no-files-found: error
