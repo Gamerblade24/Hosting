@@ -1,0 +1,8 @@
+# ASTRYON PROXY - Java TCP passthrough development build
+# Bind address for incoming Java Edition TCP connections.
+proxy.bind-host=0.0.0.0
+proxy.bind-port=25565
+
+# One backend target for this initial milestone.
+backend.host=127.0.0.1
+backend.port=25566
