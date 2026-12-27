@@ -35,6 +35,7 @@ public final class AstryonProxy implements AutoCloseable {
     private ServerSocket listener;
     private BedrockRelay bedrockRelay;
     private PluginManager pluginManager;
+    private ConnectionGuard connectionGuard;
 
     private AstryonProxy(Properties config) {
         this.config = config;
@@ -138,6 +139,11 @@ public final class AstryonProxy implements AutoCloseable {
         pluginManager = new PluginManager(Path.of(config.getProperty("plugins.directory", "plugins")),
                 new ProxyContext(servers, System.out::println));
         pluginManager.load();
+        connectionGuard = new ConnectionGuard(
+                integer(config, "security.max-concurrent-connections", 1000),
+                integer(config, "security.connections-per-ip", 12),
+                integer(config, "security.window-seconds", 10),
+                integer(config, "security.max-tracked-addresses", 10000));
         System.out.printf("[ASTRYON] Java Edition listening on %s:%d%n", bindHost, javaPort);
 
         if (Boolean.parseBoolean(config.getProperty("bedrock.enabled", "false"))) {
@@ -156,7 +162,14 @@ public final class AstryonProxy implements AutoCloseable {
         while (running.get()) {
             try {
                 Socket client = listener.accept();
-                clients.execute(() -> handle(client));
+                if (!connectionGuard.tryAcquire(client.getInetAddress())) {
+                    client.close();
+                    continue;
+                }
+                clients.execute(() -> {
+                    try { handle(client); }
+                    finally { connectionGuard.release(); }
+                });
             } catch (SocketException closed) {
                 if (running.get()) throw closed;
             }
