@@ -1,27 +1,78 @@
 package net.astryon.proxy;
 
 import org.junit.jupiter.api.Test;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataOutputStream;
 import java.util.Properties;
 import static org.junit.jupiter.api.Assertions.*;
 
 class AstryonProxyTest {
     @Test
     void usesDefaultPortWhenUnset() {
-        assertEquals(25565, AstryonProxy.integer(new Properties(), "proxy.bind-port", 25565));
+        assertEquals(25565, AstryonProxy.integer(new Properties(), "proxy.java-port", 25565));
     }
 
     @Test
     void parsesConfiguredPort() {
         Properties config = new Properties();
-        config.setProperty("proxy.bind-port", "25570");
-        assertEquals(25570, AstryonProxy.integer(config, "proxy.bind-port", 25565));
+        config.setProperty("proxy.java-port", "25570");
+        assertEquals(25570, AstryonProxy.integer(config, "proxy.java-port", 25565));
     }
 
     @Test
     void rejectsOutOfRangePort() {
         Properties config = new Properties();
-        config.setProperty("proxy.bind-port", "70000");
+        config.setProperty("proxy.java-port", "70000");
         assertThrows(IllegalArgumentException.class,
-                () -> AstryonProxy.integer(config, "proxy.bind-port", 25565));
+                () -> AstryonProxy.integer(config, "proxy.java-port", 25565));
+    }
+
+    @Test
+    void routesByHostnameAndFallsBackToDefault() {
+        Properties config = new Properties();
+        config.setProperty("route.pvp.astryon.net", "pvp");
+        config.setProperty("routing.default-server", "lobby");
+        assertEquals("pvp", AstryonProxy.routeFor(config, "pvp.astryon.net"));
+        assertEquals("lobby", AstryonProxy.routeFor(config, "unknown.astryon.net"));
+    }
+
+    @Test
+    void parsesIpv4AndIpv6BackendAddresses() {
+        assertEquals(new AstryonProxy.BackendAddress("127.0.0.1", 25566),
+                AstryonProxy.parseAddress("127.0.0.1:25566"));
+        assertEquals(new AstryonProxy.BackendAddress("::1", 25567),
+                AstryonProxy.parseAddress("[::1]:25567"));
+    }
+
+    @Test
+    void parsesAndPreservesMinecraftHandshake() throws Exception {
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        writeVarInt(body, 0);
+        writeVarInt(body, 765);
+        byte[] host = "pvp.astryon.net".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        writeVarInt(body, host.length);
+        body.write(host);
+        new DataOutputStream(body).writeShort(25565);
+        writeVarInt(body, 2);
+        ByteArrayOutputStream packet = new ByteArrayOutputStream();
+        writeVarInt(packet, body.size());
+        packet.write(body.toByteArray());
+
+        byte[] encoded = packet.toByteArray();
+        MinecraftHandshake parsed = MinecraftHandshake.read(new ByteArrayInputStream(encoded));
+        assertEquals(765, parsed.protocolVersion());
+        assertEquals("pvp.astryon.net", parsed.hostname());
+        assertEquals(25565, parsed.port());
+        assertEquals(2, parsed.nextState());
+        assertArrayEquals(encoded, parsed.encodedPacket());
+    }
+
+    private static void writeVarInt(ByteArrayOutputStream out, int value) {
+        while ((value & 0xFFFFFF80) != 0) {
+            out.write((value & 0x7F) | 0x80);
+            value >>>= 7;
+        }
+        out.write(value);
     }
 }
