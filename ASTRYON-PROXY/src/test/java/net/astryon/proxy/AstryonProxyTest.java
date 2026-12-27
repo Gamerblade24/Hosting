@@ -100,6 +100,37 @@ class AstryonProxyTest {
                 new AstryonProxy.BackendAddress("127.0.0.1", port), 250));
     }
 
+
+    @Test
+    void validatesCompleteBackendRoutingConfiguration() {
+        Properties config = new Properties();
+        config.setProperty("routing.default-server", "lobby");
+        config.setProperty("routing.fallback-server", "lobby");
+        config.setProperty("server.lobby.address", "127.0.0.1:25566");
+        config.setProperty("server.pvp.address", "127.0.0.1:25567");
+        config.setProperty("route.pvp.astryon.net", "pvp");
+        assertDoesNotThrow(() -> AstryonProxy.validateConfig(config));
+    }
+
+    @Test
+    void rejectsRouteToMissingBackendBeforeListening() {
+        Properties config = new Properties();
+        config.setProperty("routing.default-server", "lobby");
+        config.setProperty("routing.fallback-server", "lobby");
+        config.setProperty("server.lobby.address", "127.0.0.1:25566");
+        config.setProperty("route.pvp.astryon.net", "pvp");
+        assertThrows(IllegalArgumentException.class, () -> AstryonProxy.validateConfig(config));
+    }
+
+    @Test
+    void rejectsMissingFallbackBackendBeforeListening() {
+        Properties config = new Properties();
+        config.setProperty("routing.default-server", "lobby");
+        config.setProperty("routing.fallback-server", "offline");
+        config.setProperty("server.lobby.address", "127.0.0.1:25566");
+        assertThrows(IllegalArgumentException.class, () -> AstryonProxy.validateConfig(config));
+    }
+
     private static void writeVarInt(ByteArrayOutputStream out, int value) {
         while ((value & 0xFFFFFF80) != 0) {
             out.write((value & 0x7F) | 0x80);
