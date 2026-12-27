@@ -3,12 +3,12 @@
 Independent proxy software project for the ASTRYON MC network.
 
 ## Goals
-- Java Edition and Bedrock Edition ingress (separate protocol transports).
+- Java Edition and Bedrock Edition ingress using their respective transports.
 - Backend routing for Lobby, PvP, and Survival.
 - ASTRYON-native plugin API.
 - A separately engineered BungeeCord compatibility layer.
 - Configurable listeners, server registry, fallback routing, and security controls.
-- Build outputs: executable Java JAR and a Windows launcher.
+- Executable Java JAR and a Windows launcher.
 
 ## Current status
 This repository currently contains the **initial build scaffold**, not a production Minecraft proxy. A successful JAR build only verifies the Java project and packaging. It does not mean Minecraft protocol forwarding, Bedrock support, or BungeeCord plugin compatibility are implemented. Those features require staged protocol implementation and integration tests against real Java and Bedrock clients and Paper backends.
@@ -18,7 +18,7 @@ Requires JDK 21 and Gradle.
 
 ```bash
 gradle clean test shadowJar
-java -jar build/libs/astr yon-proxy-0.1.0-SNAPSHOT-all.jar
+java -jar build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar
 ```
 
 The initial artifact is a development bootstrap only. Do not expose it as a public proxy or connect production players until protocol and security tests pass.
