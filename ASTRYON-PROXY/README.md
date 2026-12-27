@@ -40,7 +40,7 @@ From this directory:
 gradle clean test shadowJar
 ```
 
-The shaded JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar`.
+The shaded JAR is written to `build/libs/astryon-proxy-0.1.0-SNAPSHOT-all.jar`. The Linux CI workflow uploads this JAR as a GitHub Actions artifact. A separate Windows workflow builds a Java 25 app-image containing `ASTRYON-PROXY.exe` and its runtime; download the `astryon-proxy-windows-exe-launcher` artifact ZIP from the Windows workflow run.
 
 ## Run
 
