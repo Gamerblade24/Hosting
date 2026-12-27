@@ -80,6 +80,26 @@ class AstryonProxyTest {
         guard.release();
     }
 
+
+    @Test
+    void backendHealthProbeDetectsListeningTcpPort() throws Exception {
+        try (java.net.ServerSocket server = new java.net.ServerSocket(0)) {
+            AstryonProxy.BackendAddress address =
+                    new AstryonProxy.BackendAddress("127.0.0.1", server.getLocalPort());
+            assertTrue(BackendHealthMonitor.probe(address, 500));
+        }
+    }
+
+    @Test
+    void backendHealthProbeRejectsClosedTcpPort() throws Exception {
+        int port;
+        try (java.net.ServerSocket server = new java.net.ServerSocket(0)) {
+            port = server.getLocalPort();
+        }
+        assertFalse(BackendHealthMonitor.probe(
+                new AstryonProxy.BackendAddress("127.0.0.1", port), 250));
+    }
+
     private static void writeVarInt(ByteArrayOutputStream out, int value) {
         while ((value & 0xFFFFFF80) != 0) {
             out.write((value & 0x7F) | 0x80);
