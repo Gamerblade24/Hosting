@@ -243,6 +243,7 @@ public final class AstryonProxy implements AutoCloseable {
         Thread upstream = Thread.ofVirtual().name("astryon-client-to-backend").start(
                 () -> copy(client, backend));
         copy(backend, client);
+        try { client.shutdownInput(); } catch (IOException ignored) { }
         upstream.join();
     }
 
